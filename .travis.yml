@@ -1,14 +1,28 @@
 language: python
 python:
   - "2.7"
-  - "3.4"
   - "3.5"
   - "3.6"
   - "3.7"
   - "3.8"
   - "pypy"
   - "pypy3"
+jobs:
+  include:
+    - python: "3.4"
+      dist: xenial
 install:
+  - if [[ $TRAVIS_PYTHON_VERSION == '3.8' ]]; then pip install setuptools==68.0.0; fi
+  - if [[ $TRAVIS_PYTHON_VERSION == '3.8' ]]; then pip install wheel==0.42.0; fi
   - pip install .
 script:
   - python -m unittest discover
+  - >-
+    python -c "import collections, sys, unittest;
+    r = unittest.TestResult();
+    unittest.defaultTestLoader.discover('.').run(r);
+    c = collections.Counter(reason for _, reason in r.skipped);
+    bad = len(r.failures) + len(r.errors);
+    sys.stdout.write('Test summary: %d tests run, %d passed, %d skipped, %d failed, %d errors\n' % (r.testsRun, r.testsRun - len(r.skipped) - bad - len(r.expectedFailures), len(r.skipped), len(r.failures), len(r.errors)));
+    sys.stdout.write(''.join('SKIPPED %d tests: %s\n' % (n, k) for k, n in sorted(c.items())));
+    sys.exit(1 if bad else 0)"
