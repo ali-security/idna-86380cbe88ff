@@ -177,6 +177,31 @@ class IDNATests(unittest.TestCase):
         self.assertFalse(idna.valid_contextj(latin + zwj, 1)) # No preceding Virama
         self.assertTrue(idna.valid_contextj(virama + zwj, 1)) # Preceding Virama
 
+        # RFC 5892 Appendix A.1: only Joining_Type T may sit between the joiner
+        # and the preceding L/D or following R/D character
+        dual = u'\u0628' # ARABIC LETTER BEH, Joining_Type D
+        non_joining = u'\u0621' # ARABIC LETTER HAMZA, Joining_Type U
+        transparent = u'\u064e' # ARABIC FATHA, Joining_Type T
+        self.assertTrue(idna.valid_contextj(dual + zwnj + dual, 1))
+        self.assertTrue(idna.valid_contextj(dual + transparent + zwnj + transparent + dual, 2))
+        self.assertFalse(idna.valid_contextj(dual + non_joining + zwnj + dual, 2))
+        self.assertFalse(idna.valid_contextj(dual + zwnj + non_joining + dual, 1))
+        self.assertFalse(idna.valid_contextj(dual + latin + zwnj + dual, 2))
+        self.assertFalse(idna.valid_contextj(dual + zwnj + latin + dual, 1))
+        self.assertFalse(idna.valid_contextj(dual + zwnj + zwnj + dual, 1))
+        self.assertFalse(idna.valid_contextj(dual + zwnj + zwnj + dual, 2))
+
+    def test_valid_contextj_joiner_run(self):
+
+        # CVE-2024-3651: a run of joiners must be rejected at the second
+        # joiner, not accepted after rescanning the label for every joiner
+        self.assertRaises(idna.IDNAError, idna.encode, u'\u0628\u200c\u200c\u0628')
+        self.assertRaises(idna.IDNAError, idna.encode, u'\u0628\u200c\u200c\u0628', uts46=True)
+        label = u'\u0628' + u'\u200c' * 1000 + u'\u0628'
+        self.assertRaises(idna.IDNAError, idna.check_label, label)
+        label = u'\u0628' + u'\u0621\u200c' * 1000 + u'\u0628'
+        self.assertRaises(idna.IDNAError, idna.check_label, label)
+
     def test_valid_contexto(self):
 
         latin = u'\u0061'
@@ -259,6 +284,7 @@ class IDNATests(unittest.TestCase):
         self.assertRaises(idna.IDNAError, idna.decode, 'XN---------90GGLBAGAAC.AA')
         self.assertRaises(idna.IDNAError, idna.decode, 'xn---------90gglbagaac.aa')
         self.assertRaises(idna.IDNAError, idna.decode, 'xn--')
+        self.assertRaises(idna.IDNAError, idna.decode, b'xn--ukba655qaaaa14431eeaaba.c')
 
 if __name__ == '__main__':
     unittest.main()
